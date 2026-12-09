@@ -14,6 +14,15 @@ export const assertValidLimit = (limit: number, label: string): void => {
   }
 };
 
+/** @throws RangeError naming `label` when `probability` is not above 0 and below 1 */
+export const assertValidSampleProbability = (probability: number, label: string): void => {
+  if (!(probability > 0 && probability < 1)) {
+    throw new RangeError(
+      `${label} sample probability must be above 0 and below 1, got ${probability}`
+    );
+  }
+};
+
 /** The command that reads a plan's source under its engine. */
 export const sourceCommandOf = ({ engine, indexPattern }: QueryPlan): string =>
   engine === 'TS' ? `TS ${indexPattern}` : `FROM ${indexPattern} METADATA _index_mode`;

@@ -376,6 +376,71 @@ describe('listAttributeValues', () => {
     });
   });
 
+  describe('the sampling', () => {
+    const LONG_WINDOW = { from: '2026-10-19T08:00:00.000Z', to: '2026-10-19T11:00:00.000Z' };
+
+    it('samples the values of a long window and says with which probability', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, { [KUBELET]: { values: ['eu'] }, [STATE]: { values: ['eu'] } });
+
+      const response = await listAttributeValues(dependencies, request({ window: LONG_WINDOW }));
+
+      expect(response.sampleProbability).toBe(0.026);
+      expect(valuesQueries(esClient)).toHaveLength(2);
+      valuesQueries(esClient).forEach(({ query, params }) => {
+        expect(query).toContain('| SAMPLE ?sample');
+        expect(params).toContainEqual({ sample: 0.026 });
+      });
+    });
+
+    it('does not report a selected value as no longer offered, as the sample may have missed it', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, { [KUBELET]: { values: ['eu'] }, [STATE]: { values: ['eu'] } });
+
+      const response = await listAttributeValues(
+        dependencies,
+        request({ window: LONG_WINDOW, selected: ['zz'] })
+      );
+
+      expect(response.invalidSelections).toEqual([]);
+    });
+
+    it('keeps the values of a short window exact, with no probability in the response', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, { [KUBELET]: { values: ['eu'] }, [STATE]: { values: ['eu'] } });
+
+      const response = await listAttributeValues(dependencies, request());
+
+      expect(response).not.toHaveProperty('sampleProbability');
+      valuesQueries(esClient).forEach(({ query }) => expect(query).not.toContain('SAMPLE'));
+    });
+
+    it('never samples a search, whatever the window', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, { [KUBELET]: { values: ['eu'] }, [STATE]: { values: ['eu'] } });
+
+      const response = await listAttributeValues(
+        dependencies,
+        request({ window: LONG_WINDOW, search: 'eu' })
+      );
+
+      expect(response).not.toHaveProperty('sampleProbability');
+      valuesQueries(esClient).forEach(({ query }) => expect(query).not.toContain('SAMPLE'));
+    });
+
+    it('does not sample the probes', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, {});
+
+      await listAttributeValues(dependencies, request({ window: LONG_WINDOW }));
+
+      esClient.esql.query.mock.calls
+        .map(([body]) => body)
+        .filter(({ query }) => isProbe(query))
+        .forEach(({ query }) => expect(query).not.toContain('SAMPLE'));
+    });
+  });
+
   describe('the limit', () => {
     it('reports a selected value that the limit cut, so every selected value is in one of the two lists', async () => {
       const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);

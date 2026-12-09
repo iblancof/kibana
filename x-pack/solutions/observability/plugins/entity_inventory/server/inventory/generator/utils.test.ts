@@ -6,7 +6,7 @@
  */
 
 import type { QueryPlan } from './types';
-import { assertValidLimit, sourceCommandOf } from './utils';
+import { assertValidLimit, assertValidSampleProbability, sourceCommandOf } from './utils';
 
 const planOf = (engine: QueryPlan['engine']): QueryPlan => ({
   index: 0,
@@ -29,6 +29,22 @@ describe('assertValidLimit', () => {
   it('names the query and the limit in the message', () => {
     expect(() => assertValidLimit(0, 'attribute values query')).toThrow(
       'attribute values query limit must be a positive integer, got 0'
+    );
+  });
+});
+
+describe('assertValidSampleProbability', () => {
+  it.each([0.001, 0.5, 0.999])('accepts the probability %s', (probability) => {
+    expect(() => assertValidSampleProbability(probability, 'list query')).not.toThrow();
+  });
+
+  it.each([0, 1, -0.1, 1.5, NaN])('rejects the probability %s', (probability) => {
+    expect(() => assertValidSampleProbability(probability, 'list query')).toThrow(RangeError);
+  });
+
+  it('names the query and the probability in the message', () => {
+    expect(() => assertValidSampleProbability(1, 'attribute values query')).toThrow(
+      'attribute values query sample probability must be above 0 and below 1, got 1'
     );
   });
 });

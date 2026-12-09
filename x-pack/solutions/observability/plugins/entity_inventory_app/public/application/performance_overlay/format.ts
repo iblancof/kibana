@@ -12,6 +12,7 @@ import {
   DURATION_MS,
   LIST_REQUEST,
   VALUES_REQUEST,
+  VALUES_REQUEST_SAMPLED,
   SHARDS_FAILED,
   SHARDS_SKIPPED,
   SHARE,
@@ -26,12 +27,21 @@ const VALUES_ROUTE_SUFFIX = '/_values';
  * A short name of the request behind a recorded route: `host/_list` reads as `host list`, and
  * `host.name/_values` as `filter values: host.name`.
  */
-export const formatRequest = (route: string): string => {
+export const formatRequest = (route: string, sampleProbability?: number | null): string => {
   if (route.endsWith(LIST_ROUTE_SUFFIX)) {
     return LIST_REQUEST(route.slice(0, -LIST_ROUTE_SUFFIX.length));
   }
   if (route.endsWith(VALUES_ROUTE_SUFFIX)) {
-    return VALUES_REQUEST(route.slice(0, -VALUES_ROUTE_SUFFIX.length));
+    const attribute = route.slice(0, -VALUES_ROUTE_SUFFIX.length);
+    return typeof sampleProbability === 'number'
+      ? VALUES_REQUEST_SAMPLED(
+          attribute,
+          new Intl.NumberFormat(i18n.getLocale(), {
+            style: 'percent',
+            maximumFractionDigits: 1,
+          }).format(sampleProbability)
+        )
+      : VALUES_REQUEST(attribute);
   }
   return route;
 };

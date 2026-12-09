@@ -68,6 +68,12 @@ export const VALUES_REQUEST = (attribute: string): string =>
     values: { attribute },
   });
 
+export const VALUES_REQUEST_SAMPLED = (attribute: string, probability: string): string =>
+  i18n.translate('xpack.entityInventoryApp.performanceOverlay.valuesRequestSampled', {
+    defaultMessage: 'filter values: {attribute} (sampled {probability})',
+    values: { attribute, probability },
+  });
+
 export const ROUND_TRIP = (duration: string): string =>
   i18n.translate('xpack.entityInventoryApp.performanceOverlay.roundTrip', {
     defaultMessage: '{duration} round trip',

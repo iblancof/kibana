@@ -28,6 +28,7 @@ const hookResult = (
   error: undefined,
   canSearchOnServer: false,
   isTruncated: false,
+  isSampled: false,
   totalValues: 1 as number | undefined,
   isTotalExact: true,
   ...overrides,
@@ -170,6 +171,60 @@ describe('AttributeFilter', () => {
 
       expect(screen.queryByTestId(`${FILTER}Hint`)).not.toBeInTheDocument();
       await waitFor(() => expect(screen.getByTestId(`${FILTER}Hint`)).toBeInTheDocument());
+    });
+  });
+
+  describe('when the list is a sample', () => {
+    const sampled = () =>
+      mockUseAttributeValues.mockReturnValue(
+        hookResult({
+          values: ['aws', 'azure', 'gcp'],
+          canSearchOnServer: true,
+          isSampled: true,
+          totalValues: 3,
+          isTotalExact: true,
+        })
+      );
+
+    it('says that rare values may be missing, and that the search finds them', async () => {
+      sampled();
+
+      renderAttributeFilter();
+      await openList();
+
+      expect(screen.getByTestId(`${FILTER}Hint`)).toHaveTextContent(
+        'Based on a sample of the data, so it may not include every value. Type to search for the one you need.'
+      );
+    });
+
+    it('shows the number of values it has, with no plus, as the hint already says it is a sample', () => {
+      sampled();
+
+      renderAttributeFilter();
+
+      expect(screen.getByTestId(FILTER)).toHaveTextContent('3');
+      expect(screen.getByTestId(FILTER)).not.toHaveTextContent('3+');
+    });
+
+    it('shows the number of matches, with no plus, while the search of the server is pending', async () => {
+      sampled();
+      renderAttributeFilter();
+      await openList();
+
+      await userEvent.type(screen.getByPlaceholderText('Search'), 'a');
+
+      await waitFor(() => expect(screen.getByTestId(FILTER)).toHaveTextContent('2'));
+      expect(screen.getByTestId(FILTER)).not.toHaveTextContent('2+');
+    });
+
+    it('sends the search to the server', async () => {
+      sampled();
+      renderAttributeFilter();
+      await openList();
+
+      await userEvent.type(screen.getByPlaceholderText('Search'), 'az');
+
+      await waitFor(() => expect(lastSearch()).toBe('az'));
     });
   });
 

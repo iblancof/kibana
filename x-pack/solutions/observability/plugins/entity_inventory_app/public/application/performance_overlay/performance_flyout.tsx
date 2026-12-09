@@ -91,7 +91,7 @@ const historyColumns = (
     field: 'route',
     name: HISTORY_COLUMNS.request,
     truncateText: true,
-    render: (route: string, { id, list }: RecordedCall) =>
+    render: (route: string, { id, list, sampleProbability }: RecordedCall) =>
       list ? (
         <EuiLink
           css={requestLinkCss}
@@ -106,7 +106,7 @@ const historyColumns = (
           {formatRequest(route)}
         </EuiLink>
       ) : (
-        formatRequest(route)
+        formatRequest(route, sampleProbability)
       ),
   },
   {

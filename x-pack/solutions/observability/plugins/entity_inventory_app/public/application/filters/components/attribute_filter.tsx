@@ -12,6 +12,7 @@ import { ENTITY_INVENTORY_EBT_ELEMENTS } from '../../../ebt_constants';
 import { FilterSelect } from './filter_select';
 import {
   VALUES_ERROR_MESSAGE,
+  VALUES_SAMPLED_HINT,
   getMatchesTruncatedHint,
   getTruncatedCountLabel,
   getValuesTruncatedHint,
@@ -50,6 +51,7 @@ export function AttributeFilter({
     error,
     canSearchOnServer,
     isTruncated,
+    isSampled,
     totalValues,
     isTotalExact,
   } = useAttributeValues({
@@ -73,10 +75,14 @@ export function AttributeFilter({
   } else if (totalValues !== undefined) {
     badge = countLabel(totalValues, isTotalExact);
   }
-  const hint =
-    isTruncated && !isBusy && matchCount !== 0
-      ? (isSearchEmpty ? getValuesTruncatedHint : getMatchesTruncatedHint)(values.length)
-      : undefined;
+  let hint: string | undefined;
+  if (!isBusy && matchCount !== 0) {
+    if (isSampled) {
+      hint = VALUES_SAMPLED_HINT;
+    } else if (isTruncated) {
+      hint = (isSearchEmpty ? getValuesTruncatedHint : getMatchesTruncatedHint)(values.length);
+    }
+  }
 
   const options = useMemo(() => values.map((value) => ({ name: value, label: value })), [values]);
 

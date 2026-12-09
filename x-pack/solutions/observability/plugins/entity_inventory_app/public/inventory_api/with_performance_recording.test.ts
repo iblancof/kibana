@@ -147,6 +147,19 @@ describe('withPerformanceRecording', () => {
     expect(recorder.getCalls()).toEqual([expect.objectContaining({ errorCount: 2 })]);
   });
 
+  it('records the probability of a values call that is a sample, and null for an exact one', async () => {
+    const { client, recorder, instrumented } = setup({ enabled: true });
+    client.getFilterValues.mockResolvedValueOnce({ ...VALUES_RESPONSE, sampleProbability: 0.026 });
+
+    await instrumented.getFilterValues(VALUES_BODY, {});
+    await instrumented.getFilterValues(VALUES_BODY, {});
+
+    expect(recorder.getCalls()).toEqual([
+      expect.objectContaining({ sampleProbability: null }),
+      expect.objectContaining({ sampleProbability: 0.026 }),
+    ]);
+  });
+
   it('records a filter values call rejected after its signal aborted as aborted', async () => {
     const { client, recorder, instrumented } = setup({ enabled: true });
     const controller = new AbortController();

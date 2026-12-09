@@ -36,6 +36,8 @@ export interface RecordedCall {
   errorMessage: string | null;
   /** On a filter values call: the sources whose values may be missing. */
   errorCount?: number | null;
+  /** On a filter values call: the probability the documents were kept with, when it was a sample. */
+  sampleProbability?: number | null;
   /** Present on a successful `_list` call. */
   list: ListCallDiagnostics | null;
 }

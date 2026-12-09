@@ -16,7 +16,7 @@ import { resolveIdentityPlan } from './identity';
 import { buildMetricPresenceWherePredicate } from './metrics/metrics';
 import { assertParses } from './parse_guard';
 import { CONTINUATION, INDEX_MODE, TIMESTAMP } from './constants';
-import { assertValidLimit, sourceCommandOf } from './utils';
+import { assertValidLimit, assertValidSampleProbability, sourceCommandOf } from './utils';
 import { MAX_FILTER_VALUE_LENGTH } from '../../../common';
 import type { NamedParams } from '../../../common';
 import type { GeneratedQuery, QueryPlan, TimeWindow } from './types';
@@ -36,6 +36,8 @@ export interface AttributeValuesQueryInput {
   window: TimeWindow;
   limit: number;
   search?: string;
+  /** Keeps each document with this probability before the grouping. Exact when omitted. */
+  sampleProbability?: number;
 }
 
 const VALUE = quoteIdentifier(ATTRIBUTE_VALUE_COLUMN);
@@ -81,8 +83,12 @@ export const buildAttributeValuesQuery = ({
   window,
   limit,
   search,
+  sampleProbability,
 }: AttributeValuesQueryInput): GeneratedQuery | undefined => {
   assertValidLimit(limit, 'attribute values query');
+  if (sampleProbability !== undefined) {
+    assertValidSampleProbability(sampleProbability, 'attribute values query');
+  }
   const field = fieldOfColumn(columns, attribute, plan);
   const attributePredicate = buildAttributePredicate(plan, columns, selections);
   if (field === undefined || attributePredicate === undefined) {
@@ -109,6 +115,7 @@ export const buildAttributeValuesQuery = ({
     'SET unmapped_fields="nullify";',
     sourceCommandOf(plan),
     `| WHERE ${predicates.join(`${CONTINUATION}AND `)}`,
+    ...(sampleProbability !== undefined ? ['| SAMPLE ?sample'] : []),
     `| STATS ${LAST_SEEN} = MAX(${TIMESTAMP}) BY ${VALUE} = TO_STRING(${quoteIdentifier(field)})`,
     ...labelled.steps,
     `| WHERE ${VALUE} IS NOT NULL AND LENGTH(${VALUE}) > 0 AND LENGTH(${VALUE}) <= ${MAX_FILTER_VALUE_LENGTH}${searchPredicate}`,
@@ -123,6 +130,7 @@ export const buildAttributeValuesQuery = ({
     params: [
       { from: window.from },
       { to: window.to },
+      ...(sampleProbability !== undefined ? [{ sample: sampleProbability }] : []),
       ...attributePredicate.params,
       ...labelled.params,
       ...(searchText ? [{ search: searchText }] : []),
@@ -137,6 +145,7 @@ export interface AttributeValuesRequest {
   window: TimeWindow;
   limit: number;
   search?: string;
+  sampleProbability?: number;
 }
 
 /**
@@ -146,7 +155,7 @@ export interface AttributeValuesRequest {
 export const generateAttributeValuesQueries = (
   definition: EntityDefinitionWithoutId,
   plans: QueryPlan[],
-  { attribute, selections, window, limit, search }: AttributeValuesRequest
+  { attribute, selections, window, limit, search, sampleProbability }: AttributeValuesRequest
 ): Array<GeneratedQuery | undefined> => {
   assertValidLimit(limit, 'attribute values query');
   const identity = resolveIdentityPlan(definition);
@@ -161,6 +170,7 @@ export const generateAttributeValuesQueries = (
       window,
       limit,
       search,
+      sampleProbability,
     })
   );
 };

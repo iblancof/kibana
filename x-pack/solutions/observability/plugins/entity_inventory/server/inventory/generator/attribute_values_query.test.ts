@@ -114,6 +114,64 @@ describe('buildAttributeValuesQuery', () => {
     expect(esql).toContain(`    AND (${plans[3].filter})`);
   });
 
+  describe('with a sample probability', () => {
+    const buildSampled = (planIndex: number, sampleProbability?: number, selections = {}) =>
+      buildAttributeValuesQuery({
+        plan: plans[planIndex],
+        identity,
+        columns,
+        attribute: 'cluster',
+        selections,
+        window,
+        limit: LIMIT,
+        sampleProbability,
+      });
+
+    it('samples the documents after the filters and before the grouping', () => {
+      const lines = buildSampled(0, 0.026)?.esql.split('\n') ?? [];
+      const sampleLine = lines.indexOf('| SAMPLE ?sample');
+
+      expect(lines[sampleLine - 1]).toBe(`    AND ${identity.presenceFilter}`);
+      expect(lines[sampleLine + 1]).toMatch(/^\| STATS /);
+    });
+
+    it('sends the probability as a parameter, never as text', () => {
+      const query = buildSampled(0, 0.026);
+
+      expect(query?.esql).not.toContain('0.026');
+      expect(query?.params).toEqual([{ from: window.from }, { to: window.to }, { sample: 0.026 }]);
+    });
+
+    it('samples the plans of both engines', () => {
+      expect(buildSampled(0, 0.026)?.esql).toContain('| SAMPLE ?sample');
+      expect(buildSampled(1, 0.026)?.esql).toContain('| SAMPLE ?sample');
+    });
+
+    it('keeps the query exact when there is no probability', () => {
+      const query = buildSampled(0);
+
+      expect(query?.esql).not.toContain('SAMPLE');
+      expect(query?.params).toEqual([{ from: window.from }, { to: window.to }]);
+      expect(query?.esql).toEqual(build(0, 'cluster')?.esql);
+    });
+
+    it('works together with the other selections and produces a query that parses', () => {
+      const query = buildSampled(3, 0.026, { paused: ['true'] });
+
+      expect(query?.params).toEqual([
+        { from: window.from },
+        { to: window.to },
+        { sample: 0.026 },
+        { a0v0: 'true' },
+      ]);
+      expect(Parser.parse(query?.esql ?? '').errors).toEqual([]);
+    });
+
+    it.each([0, 1, -0.5, NaN])('rejects the probability %s', (probability) => {
+      expect(() => buildSampled(0, probability)).toThrow(RangeError);
+    });
+  });
+
   describe('with metrics', () => {
     const buildWithMetrics = (metrics: QueryPlan['metrics']) =>
       buildAttributeValuesQuery({

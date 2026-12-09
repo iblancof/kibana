@@ -53,6 +53,15 @@ const getErrorCount = (response: unknown): number | null => {
     : null;
 };
 
+/** The probability the documents were kept with, for a response that is a sample. */
+const getSampleProbability = (response: unknown): number | null =>
+  typeof response === 'object' &&
+  response !== null &&
+  'sampleProbability' in response &&
+  typeof response.sampleProbability === 'number'
+    ? response.sampleProbability
+    : null;
+
 const toErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -84,6 +93,7 @@ export const withPerformanceRecording = (
         serverMs: getServerMs(response),
         errorMessage: null,
         errorCount: getErrorCount(response),
+        sampleProbability: getSampleProbability(response),
         list,
       });
       return response;

@@ -159,4 +159,46 @@ describe('the search of the attribute filters', () => {
       expect(screen.queryByTestId(`${OS_TYPE}Hint`)).not.toBeInTheDocument();
     });
   });
+
+  describe('a list that is a sample', () => {
+    beforeEach(() => {
+      mockGetFilterValues.mockImplementation(
+        async ({ attribute, search }: { attribute: string; search?: string }) => {
+          if (attribute === 'os.type') {
+            return search
+              ? answer(['linux'])
+              : { ...answer(['linux', 'windows']), sampleProbability: 0.026 };
+          }
+          return answer(['aws', 'azure']);
+        }
+      );
+    });
+
+    it('says that the list may not include every value, and shows the number of values', async () => {
+      renderControls();
+      await waitFor(() => expect(requestsOf('os.type')).toHaveLength(1));
+
+      await userEvent.click(screen.getByTestId(OS_TYPE));
+
+      expect(await screen.findByTestId(`${OS_TYPE}Hint`)).toHaveTextContent(
+        'Based on a sample of the data, so it may not include every value. Type to search for the one you need.'
+      );
+      expect(screen.getByTestId(OS_TYPE)).toHaveTextContent('2');
+      expect(screen.getByTestId(OS_TYPE)).not.toHaveTextContent('2+');
+    });
+
+    it('asks the server for the text, which is exact, and drops the hint', async () => {
+      renderControls();
+      await waitFor(() => expect(requestsOf('os.type')).toHaveLength(1));
+      await userEvent.click(screen.getByTestId(OS_TYPE));
+
+      await userEvent.click(screen.getByPlaceholderText('Search'));
+      await userEvent.paste('LI');
+
+      await waitFor(() => expect(searchRequestsOf('os.type')).toHaveLength(1));
+      expect(searchRequestsOf('os.type')[0][0].search).toBe('li');
+      expect(await screen.findByRole('option', { name: /^linux/ })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId(`${OS_TYPE}Hint`)).not.toBeInTheDocument());
+    });
+  });
 });

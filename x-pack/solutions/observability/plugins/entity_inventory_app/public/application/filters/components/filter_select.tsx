@@ -6,6 +6,7 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
+import { css } from '@emotion/react';
 import { isEqual } from 'lodash';
 import {
   EuiButtonEmpty,
@@ -40,6 +41,10 @@ import {
 } from '../translations';
 
 const NO_EMPTY_MESSAGE = <></>;
+
+const hintCss = css`
+  max-width: 40ch;
+`;
 
 const NO_OPTIONS: string[] = [];
 
@@ -220,7 +225,12 @@ export function FilterSelect({
               {list}
               {hint && (
                 <EuiPopoverFooter paddingSize="s">
-                  <EuiText size="xs" color="subdued" data-test-subj={`${dataTestSubj}Hint`}>
+                  <EuiText
+                    size="xs"
+                    color="subdued"
+                    css={hintCss}
+                    data-test-subj={`${dataTestSubj}Hint`}
+                  >
                     {hint}
                   </EuiText>
                 </EuiPopoverFooter>

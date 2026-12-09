@@ -13,6 +13,7 @@ import { executeEsql, planRowLimit, probeSources, toErrorDetail } from '../inven
 import type { EsqlQueryResult } from '../inventory/executor';
 import {
   ATTRIBUTE_VALUE_COLUMN,
+  chooseSampleProbability,
   generateAttributeValuesQueries,
   getDynamicBlock,
   LAST_SEEN_COLUMN,
@@ -62,7 +63,16 @@ const uniqueErrors = (errors: AttributeValuesSourceError[]): AttributeValuesSour
  */
 const planAttributeValues = async (
   { getDynamicDefinition, esClient, logger }: AttributeValuesDependencies,
-  { attribute, types, selections, window, limit, search, signal }: ListAttributeValuesRequest
+  {
+    attribute,
+    types,
+    selections,
+    window,
+    limit,
+    search,
+    signal,
+    sampleProbability,
+  }: ListAttributeValuesRequest & { sampleProbability?: number }
 ): Promise<AttributeValuesPlanning> => {
   const startedAtMs = performance.now();
   const definitions = await Promise.all(
@@ -122,6 +132,7 @@ const planAttributeValues = async (
           window,
           limit,
           search,
+          sampleProbability,
         });
         const runnable = allPlans.flatMap((plan, position) => {
           const query = allQueries[position];
@@ -162,10 +173,12 @@ export const listAttributeValues = async (
   request: ListAttributeValuesRequest
 ): Promise<AttributeValuesResponse> => {
   const { selected, limit, search, signal } = request;
+  const sampleProbability = search ? undefined : chooseSampleProbability(request.window);
   const startedAtMs = performance.now();
   const { typePlans, definitionMs } = await planAttributeValues(dependencies, {
     ...request,
     limit: planRowLimit(limit),
+    sampleProbability,
   });
   const plannedAtMs = performance.now();
 
@@ -236,9 +249,13 @@ export const listAttributeValues = async (
   const processedAtMs = performance.now();
   return {
     values,
-    invalidSelections: search ? [] : selected.filter((value) => !returned.has(value)),
+    invalidSelections:
+      search || sampleProbability !== undefined
+        ? []
+        : selected.filter((value) => !returned.has(value)),
     truncated: sorted.length > limit,
     errors: uniqueErrors(errors),
+    ...(sampleProbability !== undefined ? { sampleProbability } : {}),
     timings: {
       definitionMs,
       planningMs: plannedAtMs - startedAtMs - definitionMs,

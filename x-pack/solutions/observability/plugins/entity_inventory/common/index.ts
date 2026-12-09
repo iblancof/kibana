@@ -261,11 +261,13 @@ export interface PlanResponse {
 export interface AttributeValuesResponse {
   /** The distinct values as the list shows them, sorted, at most the limit. */
   values: string[];
-  /** The selected values that are not among the values offered; empty when the request has a search. */
+  /** The selected values that are not among the values offered; empty when the request has a search or the values are a sample. */
   invalidSelections: string[];
   /** True only when the limit left values out; a failed source is reported in `errors`. */
   truncated: boolean;
   errors: AttributeValuesSourceError[];
+  /** The probability each document was kept with, when the values are a sample; absent when exact. */
+  sampleProbability?: number;
   /** Server phases of the call, as in `_list`; the probes are the longest of the types in scope. */
   timings: ListTimings;
 }

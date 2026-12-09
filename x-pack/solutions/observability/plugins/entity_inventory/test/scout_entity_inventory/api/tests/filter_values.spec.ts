@@ -11,24 +11,32 @@ import { expect } from '@kbn/scout-oblt/api';
 import { apiTest, FILTER_VALUES_PATH, INTERNAL_HEADERS } from '../fixtures';
 
 // The archive writes every deployment at 10:00:00 and 10:01:00 on 2026-11-01: two in the
-// `checkout` namespace and one in `platform`, all in the cluster `scout-cluster`.
-const WINDOW = { from: '2026-11-01T09:00:00.000Z', to: '2026-11-01T11:00:00.000Z' };
+// `checkout` namespace and one in `platform`, all in the cluster `scout-cluster`. The windows are
+// shorter than an hour, so the values are exact: a longer window is sampled.
+const WINDOW = { from: '2026-11-01T09:40:00.000Z', to: '2026-11-01T10:20:00.000Z' };
 const BASE = { types: ['k8s.deployment'], ...WINDOW };
 
-// 13:00 to 15:00 on 2026-11-05 holds only the time-series index's `timeseries/ts-window` documents
+// A whole day around those documents, which is long enough for the values to be a sample.
+const SAMPLED = {
+  types: ['k8s.deployment'],
+  from: '2026-11-01T00:00:00.000Z',
+  to: '2026-11-02T00:00:00.000Z',
+};
+
+// 13:40 to 14:20 on 2026-11-05 holds only the time-series index's `timeseries/ts-window` documents
 // (14:00:00 and 14:01:00): the standard indices have none, so only the `TS` plan can answer.
 const TS_ONLY = {
   types: ['k8s.deployment'],
-  from: '2026-11-05T13:00:00.000Z',
-  to: '2026-11-05T15:00:00.000Z',
+  from: '2026-11-05T13:40:00.000Z',
+  to: '2026-11-05T14:20:00.000Z',
 };
 
 // 10:00 on 2026-11-08 holds `metered/with-metric`, with replicas, and `metricless/without-metric`,
 // in the cluster `scout-metricless-cluster`, with an identity and no metric at all.
 const METRICS_ONLY = {
   types: ['k8s.deployment'],
-  from: '2026-11-08T09:00:00.000Z',
-  to: '2026-11-08T11:00:00.000Z',
+  from: '2026-11-08T09:40:00.000Z',
+  to: '2026-11-08T10:20:00.000Z',
 };
 
 // The two suggested filters of `k8s.deployment`: an attribute and an identity field.
@@ -121,6 +129,44 @@ apiTest.describe(
         expect(clusters.body.errors).toStrictEqual([]);
       }
     );
+
+    apiTest(
+      'samples the values of a long window, and says with which probability',
+      async ({ apiClient }) => {
+        const response = await postValues(apiClient, {
+          ...SAMPLED,
+          attribute: CLUSTER,
+          selected: ['no-such-cluster'],
+        });
+
+        expect(response).toHaveStatusCode(200);
+        const body: AttributeValuesResponse & { sampleProbability?: number } = response.body;
+
+        expect(body.sampleProbability).toBe(0.004);
+        expect(body.errors).toStrictEqual([]);
+        expect(['scout-cluster']).toStrictEqual(expect.arrayContaining(body.values));
+        expect(body.invalidSelections).toStrictEqual([]);
+      }
+    );
+
+    apiTest('does not sample a search, even over a long window', async ({ apiClient }) => {
+      const response = await postValues(apiClient, {
+        ...SAMPLED,
+        attribute: CLUSTER,
+        search: 'scout',
+      });
+
+      expect(response).toHaveStatusCode(200);
+      expect(response.body.sampleProbability).toBeUndefined();
+      expect(response.body.values).toStrictEqual(['scout-cluster']);
+    });
+
+    apiTest('does not sample a window shorter than an hour', async ({ apiClient }) => {
+      const response = await postValues(apiClient, { ...BASE, attribute: CLUSTER });
+
+      expect(response).toHaveStatusCode(200);
+      expect(response.body.sampleProbability).toBeUndefined();
+    });
 
     apiTest('narrows the values by the selections of the other filters', async ({ apiClient }) => {
       const inCluster = await postValues(apiClient, {

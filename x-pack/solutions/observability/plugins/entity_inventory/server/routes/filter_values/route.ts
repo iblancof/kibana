@@ -57,7 +57,7 @@ export const filterValuesRoute = createEntityInventoryServerRoute({
     access: 'internal',
     summary: 'List the values of a filter',
     description:
-      'Returns the distinct values a dropdown can offer for an attribute that the types in scope suggest as a filter, narrowed by the other filters, with the selected values that are no longer offered. With a search text, only the values that contain it are returned, ignoring the case, and no selected value is reported as no longer offered.',
+      'Returns the distinct values a dropdown can offer for an attribute that the types in scope suggest as a filter, narrowed by the other filters, with the selected values that are no longer offered. With a search text, only the values that contain it are returned, ignoring the case, and no selected value is reported as no longer offered. Over a long window the values are a sample of the documents and `sampleProbability` says with which probability; a search is never sampled.',
   },
   security: INTERIM_AUTHZ,
   handler: async ({ request, params, getInventoryService }): Promise<AttributeValuesResponse> => {

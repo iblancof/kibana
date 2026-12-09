@@ -38,7 +38,12 @@ const recordList = (recorder: PerformanceRecorder, browserMs: number) =>
     },
   });
 
-const recordFilterValues = (recorder: PerformanceRecorder, browserMs: number, errorCount = 0) =>
+const recordFilterValues = (
+  recorder: PerformanceRecorder,
+  browserMs: number,
+  errorCount = 0,
+  sampleProbability: number | null = null
+) =>
   recorder.record({
     route: 'cloud.provider/_values',
     startedAt: Date.UTC(2026, 10, 19, 10),
@@ -47,6 +52,7 @@ const recordFilterValues = (recorder: PerformanceRecorder, browserMs: number, er
     serverMs: 12.5,
     errorMessage: null,
     errorCount,
+    sampleProbability,
     list: null,
   });
 
@@ -358,6 +364,21 @@ describe('PerformanceOverlay', () => {
 
     const [row] = screen.getAllByTestId('entityInventoryPerformanceHistoryRow');
     expect(within(row).getByText('2')).toBeInTheDocument();
+  });
+
+  it('says in the history that a filter values call was a sample, and with which probability', async () => {
+    const { recorder } = renderOverlay(true);
+    act(() => {
+      recordFilterValues(recorder, 340, 0, 0.026);
+      recordFilterValues(recorder, 120);
+    });
+
+    fireEvent.click(await screen.findByTestId('entityInventoryPerformanceBadge'));
+
+    const [exact, sampled] = screen.getAllByTestId('entityInventoryPerformanceHistoryRow');
+    expect(sampled).toHaveTextContent('filter values: cloud.provider (sampled 2.6%)');
+    expect(exact).toHaveTextContent('filter values: cloud.provider');
+    expect(exact).not.toHaveTextContent('sampled');
   });
 
   it('clamps query generation at zero when the probes outlast planning', async () => {

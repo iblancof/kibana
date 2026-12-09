@@ -73,6 +73,14 @@ export const getValuesTruncatedHint = (count: number) =>
     values: { count },
   });
 
+export const VALUES_SAMPLED_HINT = i18n.translate(
+  'xpack.entityInventoryApp.filters.valuesSampledHint',
+  {
+    defaultMessage:
+      'Based on a sample of the data, so it may not include every value. Type to search for the one you need.',
+  }
+);
+
 export const getMatchesTruncatedHint = (count: number) =>
   i18n.translate('xpack.entityInventoryApp.filters.matchesTruncatedHint', {
     defaultMessage: 'Showing the first {count, number} matches. Type more to narrow them.',

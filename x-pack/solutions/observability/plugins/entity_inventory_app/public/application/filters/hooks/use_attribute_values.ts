@@ -87,7 +87,8 @@ export const useAttributeValues = ({
 
   const base = useQuery(valuesQuery(''));
 
-  const canSearchOnServer = base.data?.truncated === true;
+  const isBaseSampled = base.data?.sampleProbability !== undefined;
+  const canSearchOnServer = base.data?.truncated === true || isBaseSampled;
   const isSearchingOnServer = canSearchOnServer && searchText !== '';
   const searched = useQuery({ ...valuesQuery(searchText), enabled: isSearchingOnServer });
 
@@ -99,6 +100,7 @@ export const useAttributeValues = ({
       isSearchingOnServer ||
       data === undefined ||
       data.truncated ||
+      data.sampleProbability !== undefined ||
       !data.errors.every(({ kind }) => kind === 'noReadableIndex')
     ) {
       return NO_VALUES;
@@ -114,6 +116,7 @@ export const useAttributeValues = ({
     error: active.isError ? toError(active.error) : undefined,
     canSearchOnServer,
     isTruncated: data?.truncated === true,
+    isSampled: data?.sampleProbability !== undefined,
     totalValues: base.data?.values.length,
     isTotalExact: base.data !== undefined && !base.data.truncated,
   };

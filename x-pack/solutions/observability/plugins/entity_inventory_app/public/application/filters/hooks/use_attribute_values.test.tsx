@@ -420,6 +420,59 @@ describe('useAttributeValues', () => {
     });
   });
 
+  describe('with a sampled list', () => {
+    const sampled = () =>
+      mockGetFilterValues.mockImplementation(async (body: { search?: string }) =>
+        body.search
+          ? response(['linux'])
+          : response(['linux', 'windows'], { sampleProbability: 0.026 })
+      );
+
+    it('says that the values are a sample, and keeps the count of the values it has', async () => {
+      sampled();
+
+      const { result } = render();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.values).toEqual(['linux', 'windows']);
+      expect(result.current.isSampled).toBe(true);
+      expect(result.current.isTotalExact).toBe(true);
+      expect(result.current.isTruncated).toBe(false);
+    });
+
+    it('does not report a selection as invalid, as the sample may have missed it', async () => {
+      sampled();
+
+      const { result } = render({ ...params, selected: ['macos'] });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.invalidSelections).toEqual([]);
+    });
+
+    it('asks the server for the search, which is exact', async () => {
+      sampled();
+
+      const { result } = render({ ...params, search: 'lin' });
+
+      await waitFor(() => expect(result.current.values).toEqual(['linux']));
+      expect(mockGetFilterValues).toHaveBeenCalledTimes(2);
+      expect(lastBody().search).toBe('lin');
+      expect(result.current.canSearchOnServer).toBe(true);
+      expect(result.current.isSampled).toBe(false);
+    });
+
+    it('does not say that an exact list is a sample', async () => {
+      mockGetFilterValues.mockResolvedValue(response(['linux']));
+
+      const { result } = render();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.isSampled).toBe(false);
+      expect(result.current.canSearchOnServer).toBe(false);
+      expect(result.current.isTotalExact).toBe(true);
+    });
+  });
+
   describe('with a search', () => {
     const complete = () =>
       mockGetFilterValues.mockResolvedValue(response(['linux', 'windows']));
