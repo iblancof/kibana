@@ -62,6 +62,7 @@ interface FilterSelectProps {
   errorMessage?: string;
   badge?: number | string | null;
   hint?: string;
+  maxSelected?: number;
   ebt: EbtClickAttrsWithoutAction;
   'data-test-subj': string;
 }
@@ -80,6 +81,7 @@ export function FilterSelect({
   errorMessage,
   badge,
   hint,
+  maxSelected,
   ebt,
   'data-test-subj': dataTestSubj,
 }: FilterSelectProps) {
@@ -102,8 +104,9 @@ export function FilterSelect({
         allLabel,
         isLoading,
         hasError,
+        maxSelected: singleSelection ? undefined : maxSelected,
       }),
-    [options, invalidOptions, selected, allLabel, isLoading, hasError]
+    [options, invalidOptions, selected, allLabel, isLoading, hasError, singleSelection, maxSelected]
   );
 
   const getNextSelection = (key: string, isChecked: boolean): string[] => {
@@ -140,7 +143,7 @@ export function FilterSelect({
   const selectedLabel = selected[0] && getOptionLabel(options, selected[0]);
   const buttonLabel = singleSelection ? selectedLabel || allLabel || label : label;
   const isMultiSelect = !singleSelection;
-  const badgeCount = badge === undefined ? options.length : badge ?? undefined;
+  const badgeCount = badge === undefined ? options.length : (badge ?? undefined);
   const showBadge = isMultiSelect && !isLoading;
   const badgeText = showBadge && typeof badgeCount === 'string' ? badgeCount : undefined;
   const hasSelection = selected.length > 0;
