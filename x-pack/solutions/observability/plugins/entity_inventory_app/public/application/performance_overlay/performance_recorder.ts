@@ -13,13 +13,17 @@ export const PERFORMANCE_RECORDER_CAPACITY = 20;
 
 export type RecordedCallStatus = 'ok' | 'error' | 'aborted';
 
-/** The diagnostics of one `_list` response; the rows are not kept. */
+/**
+ * The diagnostics of one `_list` or `_details` response, without its rows or series;
+ * `rowCount` and `unavailableColumns` are set for `_list` only.
+ */
 export type ListCallDiagnostics = Pick<
   ListResponse,
-  'queries' | 'probes' | 'timings' | 'truncated' | 'unavailableColumns'
-> & {
-  rowCount: number;
-};
+  'queries' | 'probes' | 'timings' | 'truncated'
+> &
+  Partial<Pick<ListResponse, 'unavailableColumns'>> & {
+    rowCount?: number;
+  };
 
 /** One call through the inventory API client. */
 export interface RecordedCall {
@@ -38,7 +42,7 @@ export interface RecordedCall {
   errorCount?: number | null;
   /** On a filter values call: the probability the documents were kept with, when it was a sample. */
   sampleProbability?: number | null;
-  /** Present on a successful `_list` call. */
+  /** Present on a successful `_list` or `_details` call. */
   list: ListCallDiagnostics | null;
 }
 
