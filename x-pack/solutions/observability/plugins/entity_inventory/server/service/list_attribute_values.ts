@@ -33,6 +33,8 @@ export interface AttributeValuesDependencies {
   logger: Logger;
 }
 
+type AttributeValuesPlanRequest = ListAttributeValuesRequest & { sampleProbability?: number };
+
 /** What the values queries of one type are generated from. */
 interface AttributeValuesPlan {
   type: string;
@@ -72,7 +74,7 @@ const planAttributeValues = async (
     search,
     signal,
     sampleProbability,
-  }: ListAttributeValuesRequest & { sampleProbability?: number }
+  }: AttributeValuesPlanRequest
 ): Promise<AttributeValuesPlanning> => {
   const startedAtMs = performance.now();
   const definitions = await Promise.all(

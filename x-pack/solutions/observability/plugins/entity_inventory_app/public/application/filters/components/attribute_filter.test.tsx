@@ -226,6 +226,26 @@ describe('AttributeFilter', () => {
       );
     });
 
+    it('says that the list is a sample, and not that it is cut, when it is both', async () => {
+      mockUseAttributeValues.mockReturnValue(
+        hookResult({
+          values: ['aws', 'azure', 'gcp'],
+          canSearchOnServer: true,
+          isSampled: true,
+          isTruncated: true,
+          totalValues: 3,
+          isTotalExact: false,
+        })
+      );
+
+      renderAttributeFilter();
+      await openList();
+
+      expect(screen.getByTestId(`${FILTER}Hint`)).toHaveTextContent(
+        'Based on a sample of the data, so it may not include every value. Type to search for the one you need.'
+      );
+    });
+
     it('shows the number of values it has, with no plus, as the hint already says it is a sample', () => {
       sampled();
 

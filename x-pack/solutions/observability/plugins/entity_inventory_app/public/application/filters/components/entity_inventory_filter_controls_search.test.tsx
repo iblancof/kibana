@@ -7,7 +7,7 @@
 
 import React, { useState } from 'react';
 import { configure, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import baseUserEvent from '@testing-library/user-event';
 import { KibanaContextProvider } from '@kbn/kibana-react-plugin/public';
 import { QueryClient, QueryClientProvider } from '@kbn/react-query';
 import type { AttributeValuesResponse } from '@kbn/entity-inventory-plugin/common';
@@ -17,6 +17,8 @@ import { createFixtureEntityInventoryApiClient } from '../../../__fixtures__/inv
 import { createAppServicesMock } from '../../../mocks';
 import type { FilterControlsSelection } from '../utils/selection';
 import { EntityInventoryFilterControls } from './entity_inventory_filter_controls';
+
+const userEvent = baseUserEvent.setup({ pointerEventsCheck: 0 });
 
 configure({ asyncUtilTimeout: 2000 });
 
@@ -47,10 +49,14 @@ const requestsOf = (attribute: string) =>
 const searchRequestsOf = (attribute: string) =>
   requestsOf(attribute).filter(([body]) => body.search !== undefined);
 
-const Controls = () => {
+const Controls = ({
+  initialAttributes = {},
+}: {
+  initialAttributes?: FilterControlsSelection['attributes'];
+}) => {
   const [selection, setSelection] = useState<FilterControlsSelection>({
     category: 'hosts',
-    attributes: {},
+    attributes: initialAttributes,
   });
 
   return (
@@ -64,7 +70,7 @@ const Controls = () => {
   );
 };
 
-const renderControls = () => {
+const renderControls = (initialAttributes?: FilterControlsSelection['attributes']) => {
   const services = createAppServicesMock({
     inventoryApi: {
       ...createFixtureEntityInventoryApiClient(),
@@ -74,7 +80,7 @@ const renderControls = () => {
   render(
     <KibanaContextProvider services={services}>
       <QueryClientProvider client={new QueryClient()}>
-        <Controls />
+        <Controls initialAttributes={initialAttributes} />
       </QueryClientProvider>
     </KibanaContextProvider>
   );
@@ -193,6 +199,16 @@ describe('the search of the attribute filters', () => {
       expect(searchRequestsOf('os.type')[0][0].search).toBe('li');
       expect(await screen.findByRole('option', { name: /^linux/ })).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByTestId(`${OS_TYPE}Hint`)).not.toBeInTheDocument());
+    });
+
+    it('still lists a selected value that the sample missed', async () => {
+      renderControls({ 'os.type': ['macos'] });
+      await waitFor(() => expect(requestsOf('os.type')).toHaveLength(1));
+
+      await userEvent.click(screen.getByTestId(OS_TYPE));
+
+      expect(await screen.findByRole('option', { name: /^macos/ })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: /^linux/ })).toBeInTheDocument();
     });
   });
 });

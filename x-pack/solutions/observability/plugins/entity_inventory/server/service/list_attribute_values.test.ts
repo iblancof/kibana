@@ -55,7 +55,7 @@ const request = (
   types: ['k8s.deployment'],
   selections: {},
   selected: [],
-  window: { from: '2026-10-19T10:00:00.000Z', to: '2026-10-19T11:00:00.000Z' },
+  window: { from: '2026-10-19T10:30:00.000Z', to: '2026-10-19T11:00:00.000Z' },
   limit: 100,
   ...overrides,
 });
@@ -414,6 +414,20 @@ describe('listAttributeValues', () => {
       );
 
       expect(response.invalidSelections).toEqual([]);
+    });
+
+    it('says that the values are cut as well, when the sample has more values than the limit', async () => {
+      const { dependencies, esClient } = createDependencies([deployment(['cluster'])]);
+      answerByPattern(esClient, { [KUBELET]: { values: ['eu-1', 'eu-2', 'eu-3'] } });
+
+      const response = await listAttributeValues(
+        dependencies,
+        request({ window: LONG_WINDOW, limit: 2 })
+      );
+
+      expect(response.values).toEqual(['eu-1', 'eu-2']);
+      expect(response.truncated).toBe(true);
+      expect(response.sampleProbability).toBe(0.026);
     });
 
     it('keeps the values of a short window exact, with no probability in the response', async () => {

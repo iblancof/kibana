@@ -56,6 +56,7 @@ interface AttributeValuesResponse {
     status: number | null;
     reason: string;
   }>;
+  sampleProbability?: number;
 }
 
 apiTest.describe(
@@ -140,11 +141,11 @@ apiTest.describe(
         });
 
         expect(response).toHaveStatusCode(200);
-        const body: AttributeValuesResponse & { sampleProbability?: number } = response.body;
+        const body: AttributeValuesResponse = response.body;
 
         expect(body.sampleProbability).toBe(0.004);
         expect(body.errors).toStrictEqual([]);
-        expect(['scout-cluster']).toStrictEqual(expect.arrayContaining(body.values));
+        expect(body.values.filter((value) => value !== 'scout-cluster')).toStrictEqual([]);
         expect(body.invalidSelections).toStrictEqual([]);
       }
     );
